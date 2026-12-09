@@ -1,0 +1,59 @@
+<div class="page-wrapper">
+
+  <!-- MENU SIDEBAR-->
+  <aside class="menu-sidebar d-none d-lg-block">
+    <div class="logo">
+      <a routerLink="/products" class="brand-logo" aria-label="NovaCart Home">
+        <svg class="brand-icon" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <defs>
+            <linearGradient id="novaGrad" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#22d3ee" />
+              <stop offset="100%" stop-color="#8b5cf6" />
+            </linearGradient>
+          </defs>
+          <rect x="2" y="2" width="28" height="28" rx="8" fill="url(#novaGrad)" />
+          <path d="M9.5 11H12L14 20H22.5L24.5 13H13" stroke="#090d16" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="15" cy="23.5" r="1.4" fill="#090d16" />
+          <circle cx="21.5" cy="23.5" r="1.4" fill="#090d16" />
+        </svg>
+        <span class="brand-wordmark">Nova<span class="brand-accent">Cart</span></span>
+      </a>
+    </div>
+
+    <app-product-category-menu></app-product-category-menu>
+
+  </aside>
+  <!-- END MENU SIDEBAR-->
+
+  <!-- PAGE CONTAINER-->
+  <div class="page-container">
+    <!-- HEADER DESKTOP-->
+    <header class="header-desktop">
+      <div class="section-content section-content-p30">
+        <div class="container-fluid">
+          <div class="header-wrap">
+            <app-search></app-search>
+            <app-cart-status></app-cart-status>
+          </div>
+          <div class="account-wrap"></div>
+        </div>
+      </div>
+    </header>
+    <!-- END HEADER DESKTOP-->
+
+    <!-- MAIN CONTENT-->
+    <router-outlet></router-outlet>
+    <!-- END MAIN CONTENT-->
+
+  </div>
+</div>
+
+<!-- END PAGE CONTAINER-->
+
+<footer>
+  <ul>
+    <li><a routerLink="/products">Catalog</a></li>
+    <li><a routerLink="/cart-details">Cart</a></li>
+    <li><a routerLink="/checkout">Checkout</a></li>
+  </ul>
+</footer>

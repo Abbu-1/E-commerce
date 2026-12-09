@@ -1,0 +1,312 @@
+<div class="main-content page-m">
+    <div class="section-content section-content-p30">
+        <div class="container-fluid">
+
+            <div *ngIf="orderSubmitted" class="form-area text-center">
+                <h3>Order Confirmed</h3>
+                <p class="mb-2">Thank you for your purchase! Your order has been placed.</p>
+                <p class="mb-4">
+                    Tracking Number: <strong>{{ orderTrackingNumber }}</strong>
+                </p>
+                <button (click)="continueShopping()" class="btn btn-primary">
+                    Continue Shopping
+                </button>
+            </div>
+
+            <form *ngIf="!orderSubmitted" [formGroup]="checkoutFormGroup" (ngSubmit)="onSubmit()">
+
+                <!-- customer form group -->
+                <div formGroupName="customer" class="form-area">
+                    <h3>Customer</h3>
+                    <div class="row">
+                        <div class="col-md-3"><label>First Name</label></div>
+                        <div class="col-md-9">
+                            <div class="input-space">
+                                <input formControlName="firstName" type="text" placeholder="Enter first name">
+                                <div *ngIf="firstName.invalid && (firstName.dirty || firstName.touched)" class="text-danger small mt-1">
+                                    First name is required (min 2 characters).
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-3"><label>Last Name</label></div>
+                        <div class="col-md-9">
+                            <div class="input-space">
+                                <input formControlName="lastName" type="text" placeholder="Enter last name">
+                                <div *ngIf="lastName.invalid && (lastName.dirty || lastName.touched)" class="text-danger small mt-1">
+                                    Last name is required (min 2 characters).
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-3"><label>Email</label></div>
+                        <div class="col-md-9">
+                            <div class="input-space">
+                                <input formControlName="email" type="text" placeholder="you@example.com">
+                                <div *ngIf="email.invalid && (email.dirty || email.touched)" class="text-danger small mt-1">
+                                    Please enter a valid email address.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- shipping address form group -->
+                <div formGroupName="shippingAddress" class="form-area">
+                    <h3>Shipping Address</h3>
+                    <div class="row">
+                        <div class="col-md-3"><label>Country</label></div>
+                        <div class="col-md-9">
+                            <div class="input-space">
+                                <select formControlName="country" (change)="getStates('shippingAddress')">
+                                    <option value="" disabled>Select country</option>
+                                    <option *ngFor="let country of countries" [value]="country.code">
+                                        {{ country.name }}
+                                    </option>
+                                </select>
+                                <div *ngIf="shippingAddressCountry.invalid && (shippingAddressCountry.dirty || shippingAddressCountry.touched)" class="text-danger small mt-1">
+                                    Country is required.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-3"><label>Street</label></div>
+                        <div class="col-md-9">
+                            <div class="input-space">
+                                <input formControlName="street" type="text" placeholder="123 Main St">
+                                <div *ngIf="shippingAddressStreet.invalid && (shippingAddressStreet.dirty || shippingAddressStreet.touched)" class="text-danger small mt-1">
+                                    Street is required.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-3"><label>City</label></div>
+                        <div class="col-md-9">
+                            <div class="input-space">
+                                <input formControlName="city" type="text" placeholder="City">
+                                <div *ngIf="shippingAddressCity.invalid && (shippingAddressCity.dirty || shippingAddressCity.touched)" class="text-danger small mt-1">
+                                    City is required.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-3"><label>State</label></div>
+                        <div class="col-md-9">
+                            <div class="input-space">
+                                <select formControlName="state">
+                                    <option value="" disabled>Select state / region</option>
+                                    <option *ngFor="let state of shippingAddressStates" [value]="state.name">
+                                        {{ state.name }}
+                                    </option>
+                                </select>
+                                <div *ngIf="shippingAddressState.invalid && (shippingAddressState.dirty || shippingAddressState.touched)" class="text-danger small mt-1">
+                                    State is required.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-3"><label>Zip Code</label></div>
+                        <div class="col-md-9">
+                            <div class="input-space">
+                                <input formControlName="zipCode" type="text" placeholder="Postal / Zip code">
+                                <div *ngIf="shippingAddressZipCode.invalid && (shippingAddressZipCode.dirty || shippingAddressZipCode.touched)" class="text-danger small mt-1">
+                                    Zip code is required.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- add a check box to copy shipping address to billing address -->
+                <div class="input-space">
+                    <label class="au-checkbox">
+                        <input type="checkbox" (change)="copyShippingAddressToBillingAddress($event)">
+                        <span class="au-checkmark"></span>Billing Address same as Shipping Address
+                    </label>
+                </div>
+
+                <!-- billing address form group -->
+                <div formGroupName="billingAddress" class="form-area">
+                    <h3>Billing Address</h3>
+                    <div class="row">
+                        <div class="col-md-3"><label>Country</label></div>
+                        <div class="col-md-9">
+                            <div class="input-space">
+                                <select formControlName="country" (change)="getStates('billingAddress')">
+                                    <option value="" disabled>Select country</option>
+                                    <option *ngFor="let country of countries" [value]="country.code">
+                                        {{ country.name }}
+                                    </option>
+                                </select>
+                                <div *ngIf="billingAddressCountry.invalid && (billingAddressCountry.dirty || billingAddressCountry.touched)" class="text-danger small mt-1">
+                                    Country is required.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-3"><label>Street</label></div>
+                        <div class="col-md-9">
+                            <div class="input-space">
+                                <input formControlName="street" type="text" placeholder="123 Main St">
+                                <div *ngIf="billingAddressStreet.invalid && (billingAddressStreet.dirty || billingAddressStreet.touched)" class="text-danger small mt-1">
+                                    Street is required.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-3"><label>City</label></div>
+                        <div class="col-md-9">
+                            <div class="input-space">
+                                <input formControlName="city" type="text" placeholder="City">
+                                <div *ngIf="billingAddressCity.invalid && (billingAddressCity.dirty || billingAddressCity.touched)" class="text-danger small mt-1">
+                                    City is required.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-3"><label>State</label></div>
+                        <div class="col-md-9">
+                            <div class="input-space">
+                                <select formControlName="state">
+                                    <option value="" disabled>Select state / region</option>
+                                    <option *ngFor="let state of billingAddressStates" [value]="state.name">
+                                        {{ state.name }}
+                                    </option>
+                                </select>
+                                <div *ngIf="billingAddressState.invalid && (billingAddressState.dirty || billingAddressState.touched)" class="text-danger small mt-1">
+                                    State is required.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-3"><label>Zip Code</label></div>
+                        <div class="col-md-9">
+                            <div class="input-space">
+                                <input formControlName="zipCode" type="text" placeholder="Postal / Zip code">
+                                <div *ngIf="billingAddressZipCode.invalid && (billingAddressZipCode.dirty || billingAddressZipCode.touched)" class="text-danger small mt-1">
+                                    Zip code is required.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- credit card form group -->
+                <div formGroupName="creditCard" class="form-area">
+                    <h3>Credit Card</h3>
+                    <div class="row">
+                        <div class="col-md-3"><label>Card Type</label></div>
+                        <div class="col-md-9">
+                            <div class="input-space">
+                                <select formControlName="cardType">
+                                    <option value="Visa">Visa</option>
+                                    <option value="Mastercard">Mastercard</option>
+                                    <option value="American Express">American Express</option>
+                                    <option value="RuPay">RuPay</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-3"><label>Name on Card</label></div>
+                        <div class="col-md-9">
+                            <div class="input-space">
+                                <input formControlName="nameOnCard" type="text" placeholder="Full name as on card">
+                                <div *ngIf="creditCardNameOnCard.invalid && (creditCardNameOnCard.dirty || creditCardNameOnCard.touched)" class="text-danger small mt-1">
+                                    Name on card is required.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-3"><label>Card Number</label></div>
+                        <div class="col-md-9">
+                            <div class="input-space">
+                                <input formControlName="cardNumber" type="text" maxlength="16" placeholder="16-digit card number">
+                                <div *ngIf="creditCardNumber.invalid && (creditCardNumber.dirty || creditCardNumber.touched)" class="text-danger small mt-1">
+                                    Please enter a valid 16-digit card number.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-3"><label>Security Code</label></div>
+                        <div class="col-md-9">
+                            <div class="input-space">
+                                <input formControlName="securityCode" type="text" maxlength="4" placeholder="CVV (3 or 4 digits)">
+                                <div *ngIf="creditCardSecurityCode.invalid && (creditCardSecurityCode.dirty || creditCardSecurityCode.touched)" class="text-danger small mt-1">
+                                    Please enter a 3 or 4 digit security code.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-3"><label>Expiration Month</label></div>
+                        <div class="col-md-9">
+                            <div class="input-space">
+                                <select formControlName="expirationMonth">
+                                    <option value="" disabled>Select month</option>
+                                    <option *ngFor="let month of creditCardMonths" [value]="month.value">
+                                        {{ month.label }}
+                                    </option>
+                                </select>
+                                <div *ngIf="creditCardExpirationMonth.invalid && (creditCardExpirationMonth.dirty || creditCardExpirationMonth.touched)" class="text-danger small mt-1">
+                                    Expiration month is required.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-3"><label>Expiration Year</label></div>
+                        <div class="col-md-9">
+                            <div class="input-space">
+                                <select formControlName="expirationYear" (change)="handleMonthsAndYears()">
+                                    <option value="" disabled>Select year</option>
+                                    <option *ngFor="let year of creditCardYears" [value]="year">
+                                        {{ year }}
+                                    </option>
+                                </select>
+                                <div *ngIf="creditCardExpirationYear.invalid && (creditCardExpirationYear.dirty || creditCardExpirationYear.touched)" class="text-danger small mt-1">
+                                    Expiration year is required.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- order details -->
+                <div class="form-area">
+                    <h3>Review Your Order</h3>
+
+                    <p>Total Quantity: <strong>{{ totalQuantity }}</strong></p>
+                    <p>Shipping: <strong>FREE</strong></p>
+                    <p class="price">Total Price: {{ totalPrice | currency: 'USD' }}</p>
+                </div>
+
+                <!-- error message -->
+                <div *ngIf="submitError" class="alert alert-danger mb-3" role="alert">
+                    {{ submitError }}
+                </div>
+
+                <!-- submit button -->
+                <div class="text-center">
+                    <button class="btn btn-info" type="submit" [disabled]="isSubmitting">
+                        {{ isSubmitting ? 'Placing Order...' : 'Purchase' }}
+                    </button>
+                </div>
+
+            </form>
+
+        </div>
+    </div>
+</div>
