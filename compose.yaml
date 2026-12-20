@@ -1,0 +1,115 @@
+# NovaCart | Local development for Abbu-1/E-commerce
+# Place next to README.md, backend/ and frontend/. Use Docker Compose 2.17+.
+# On a fresh clone, run these commands once in the directory containing this file.
+#   printf '\n/.env\n' >> .git/info/exclude
+#   (umask 077; set -C; printf 'NOVACART_DB_PASSWORD=%s\nNOVACART_ROOT_PASSWORD=%s\n' "$(openssl rand -hex 24)" "$(openssl rand -hex 24)" > .env)
+# Start with docker compose up --build -d. Stop with docker compose down.
+# Keep .env private and retain it with the database volume. Use only sample data.
+
+services:
+  db:
+    build:
+      context: ./backend/sql-resources
+      dockerfile_inline: |
+        FROM busybox:1.37 AS seed
+        COPY 02-create-products.sql /original.sql
+        # MySQL creates the database. Keep the tables and sample products only.
+        RUN sed '/^DROP SCHEMA /d; /^CREATE SCHEMA /d; /^USE /d' /original.sql > /sample.sql && \
+            ! grep -Ei '^[[:space:]]*(DROP|USE)[[:space:]]' /sample.sql && \
+            grep -qi 'CREATE TABLE' /sample.sql && grep -qi 'INSERT INTO' /sample.sql
+        FROM mysql:8.4
+        COPY --from=seed /sample.sql /docker-entrypoint-initdb.d/10-products.sql
+    # The source creates lower-case tables but uses upper-case INSERT statements.
+    command: ["--lower-case-table-names=1"]
+    environment:
+      MYSQL_DATABASE: full-stack-ecommerce
+      MYSQL_USER: novacart
+      MYSQL_PASSWORD: ${NOVACART_DB_PASSWORD:?Create the local .env file first}
+      MYSQL_ROOT_PASSWORD: ${NOVACART_ROOT_PASSWORD:?Create the local .env file first}
+      MYSQL_ROOT_HOST: localhost
+    volumes:
+      - novacart_data:/var/lib/mysql
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          MYSQL_PWD="$$MYSQL_PASSWORD" mysql --protocol=tcp -h 127.0.0.1
+          -u "$$MYSQL_USER" -D "$$MYSQL_DATABASE" -Nse 'SELECT 1'
+          > /dev/null
+      interval: 5s
+      timeout: 5s
+      start_period: 30s
+      retries: 30
+
+  api:
+    build:
+      context: ./backend/spring-boot-ecommerce
+      dockerfile_inline: |
+        FROM maven:3.9-eclipse-temurin-11 AS build
+        WORKDIR /app
+        COPY pom.xml ./
+        COPY src ./src
+        # Strip the repository's example database settings from this build only.
+        RUN sed -i '/^spring\.datasource\.username=/d; /^spring\.datasource\.password=/d; /^spring\.datasource\.url=/d' src/main/resources/application.properties && \
+            mvn --batch-mode --no-transfer-progress -DskipTests package
+        FROM eclipse-temurin:11-jre-noble
+        RUN command -v curl >/dev/null || (apt-get update && \
+            apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*)
+        WORKDIR /app
+        COPY --from=build /app/target/*.jar /app/novacart.jar
+        USER 10001:10001
+        ENTRYPOINT ["java", "-jar", "/app/novacart.jar"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: "jdbc:mysql://db:3306/full-stack-ecommerce?useSSL=false&useUnicode=yes&characterEncoding=UTF-8&allowPublicKeyRetrieval=true&serverTimezone=UTC"
+      SPRING_DATASOURCE_USERNAME: novacart
+      SPRING_DATASOURCE_PASSWORD: ${NOVACART_DB_PASSWORD:?Create the local .env file first}
+      SERVER_PORT: "8090"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--max-time", "4", "-o", "/dev/null", "http://127.0.0.1:8090/api/products?size=1"]
+      interval: 5s
+      timeout: 5s
+      start_period: 30s
+      retries: 24
+    ports:
+      - "127.0.0.1:8090:8090"
+
+  web:
+    build:
+      context: ./frontend/angular-ecommerce
+      dockerfile_inline: |
+        # Build the existing Angular 9 app in isolation. The server runs Nginx.
+        FROM node:18.20.8-bookworm-slim AS build
+        WORKDIR /app
+        COPY package.json package-lock.json ./
+        RUN npm ci --legacy-peer-deps --no-audit --no-fund
+        COPY angular.json browserslist tsconfig*.json ./
+        COPY src ./src
+        ENV NODE_OPTIONS=--openssl-legacy-provider NG_CLI_ANALYTICS=false NGCC_MAX_WORKERS=2
+        RUN npm run build -- --output-path=dist/store --progress=false && test -s dist/store/index.html
+        FROM nginx:stable-alpine
+        COPY --from=build /app/dist/store/ /usr/share/nginx/html/
+        # Canonicalize the browser origin to match the API's allowed localhost origin.
+        RUN printf '%s\n' \
+            'server {' \
+            '  listen 80 default_server;' \
+            '  server_name localhost;' \
+            '  root /usr/share/nginx/html;' \
+            '  index index.html;' \
+            '  location / { try_files $$uri $$uri/ /index.html; }' \
+            '}' \
+            'server {' \
+            '  listen 80;' \
+            '  server_name 127.0.0.1;' \
+            '  return 302 http://localhost:4200$$request_uri;' \
+            '}' > /etc/nginx/conf.d/default.conf && nginx -t
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:4200:80"
+
+volumes:
+  novacart_data:

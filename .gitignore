@@ -32,3 +32,17 @@ dist/
 .idea/
 .vscode/
 *.iml
+
+# Environment variables
+.env
+.env.local
+
+# Dependencies
+node_modules/
+
+# Build files
+target/
+dist/
+
+# macOS
+.DS_Store
