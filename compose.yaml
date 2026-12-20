@@ -34,8 +34,8 @@ services:
         - CMD-SHELL
         - >-
           MYSQL_PWD="$$MYSQL_PASSWORD" mysql --protocol=tcp -h 127.0.0.1
-          -u "$$MYSQL_USER" -D "$$MYSQL_DATABASE" -Nse 'SELECT 1 FROM product LIMIT 1'
-          | grep -qx 1
+          -u "$$MYSQL_USER" -D "$$MYSQL_DATABASE" -Nse 'SELECT 1'
+          > /dev/null
       interval: 5s
       timeout: 5s
       start_period: 30s
@@ -53,6 +53,8 @@ services:
         RUN sed -i '/^spring\.datasource\.username=/d; /^spring\.datasource\.password=/d; /^spring\.datasource\.url=/d' src/main/resources/application.properties && \
             mvn --batch-mode --no-transfer-progress -DskipTests package
         FROM eclipse-temurin:11-jre-noble
+        RUN command -v curl >/dev/null || (apt-get update && \
+            apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*)
         WORKDIR /app
         COPY --from=build /app/target/*.jar /app/novacart.jar
         USER 10001:10001
@@ -65,6 +67,12 @@ services:
       SPRING_DATASOURCE_USERNAME: novacart
       SPRING_DATASOURCE_PASSWORD: ${NOVACART_DB_PASSWORD:?Create the local .env file first}
       SERVER_PORT: "8090"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--max-time", "4", "-o", "/dev/null", "http://127.0.0.1:8090/api/products?size=1"]
+      interval: 5s
+      timeout: 5s
+      start_period: 30s
+      retries: 24
     ports:
       - "127.0.0.1:8090:8090"
 
@@ -83,9 +91,23 @@ services:
         RUN npm run build -- --output-path=dist/store --progress=false && test -s dist/store/index.html
         FROM nginx:stable-alpine
         COPY --from=build /app/dist/store/ /usr/share/nginx/html/
-        RUN printf '%s\n' 'server {' '  listen 80;' '  root /usr/share/nginx/html;' '  index index.html;' '  location / { try_files $$uri $$uri/ /index.html; }' '}' > /etc/nginx/conf.d/default.conf && nginx -t
+        # Canonicalize the browser origin to match the API's allowed localhost origin.
+        RUN printf '%s\n' \
+            'server {' \
+            '  listen 80 default_server;' \
+            '  server_name localhost;' \
+            '  root /usr/share/nginx/html;' \
+            '  index index.html;' \
+            '  location / { try_files $$uri $$uri/ /index.html; }' \
+            '}' \
+            'server {' \
+            '  listen 80;' \
+            '  server_name 127.0.0.1;' \
+            '  return 302 http://localhost:4200$$request_uri;' \
+            '}' > /etc/nginx/conf.d/default.conf && nginx -t
     depends_on:
-      - api
+      api:
+        condition: service_healthy
     ports:
       - "127.0.0.1:4200:80"
 
